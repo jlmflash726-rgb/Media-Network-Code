@@ -168,6 +168,8 @@ _bg_cache = {}
 
 def _fondo_base(tema):
     if tema not in _bg_cache:
+        if len(_bg_cache) >= 3:  # cada fondo pesa ~6 MB
+            _bg_cache.clear()
         arriba, abajo, _dec, _suelo = TEMAS[tema]
         col = Image.new("RGB", (1, H))
         col.putdata([mix(arriba, abajo, y / H) for y in range(H)])
@@ -254,7 +256,7 @@ def _sub_strip(text, active):
                 texto(d, (x, y), words[i], size, fill=(255, 255, 255),
                       anchor="la", stroke=3)
             x += wl + espacio
-    if len(_sub_cache) > 128:
+    if len(_sub_cache) > 16:  # cada tira pesa ~2 MB: caché pequeña
         _sub_cache.clear()
     _sub_cache[key] = strip
     return strip
@@ -838,6 +840,14 @@ def frame(scene, t, duration, words=None):
     return im
 
 
+def limpiar_caches():
+    """Libera cachés entre escenas: en 512 MB cada MB cuenta."""
+    import gc
+    _sub_cache.clear()
+    _bg_cache.clear()
+    gc.collect()
+
+
 def render_scene(scene, duration, audio, out, fps=FPS):
     """Produce el MP4 de una escena 2D nativa 1080x1920 con su audio.
 
@@ -869,6 +879,7 @@ def render_scene(scene, duration, audio, out, fps=FPS):
     except (BrokenPipeError, OSError):
         pass
     err = proc.stderr.read().decode("utf-8", "replace")
+    limpiar_caches()
     if proc.wait() != 0:
         raise RuntimeError(f"FFmpeg falló en la escena 2D:\n{err[-1200:]}")
     return out

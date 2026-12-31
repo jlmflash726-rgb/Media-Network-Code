@@ -65,6 +65,24 @@ def background(pid, fn):
     threading.Thread(target=work, daemon=True).start()
     return back(pid, "Iniciado")
 
+
+@app.get("/voz.mp3")
+@safe
+def voz_muestra():
+    """Audio corto para comparar voces: /voz.mp3?voz=es-MX-JorgeNeural"""
+    import tempfile
+    from pathlib import Path
+    voz = request.args.get("voz", voice.VOZ_DEFECTO)
+    texto = request.args.get(
+        "texto",
+        "¿A dónde va tu sangre vieja? Mientras oyes esta frase, "
+        "se te mueren millones de glóbulos rojos.")
+    out = Path(tempfile.gettempdir()) / f"voz-{voz}.mp3"
+    voice.muestra(texto, voz, out,
+                  request.args.get("velocidad", "+12%"),
+                  request.args.get("tono", "+0Hz"))
+    return send_file(out, mimetype="audio/mpeg")
+
 @app.get("/")
 @safe
 def home():

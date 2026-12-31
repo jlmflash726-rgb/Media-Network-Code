@@ -18,25 +18,37 @@ from common import normalizar_escena_2d
 
 
 def ask(prompt):
-    """Llama al LLM; reintenta con espera ante 429/503 (hasta 3 intentos)."""
-    ultimo = None
-    for intento in range(3):
-        r = requests.post(
-            env("LLM_BASE_URL").rstrip("/") + "/chat/completions",
-            headers={"Authorization": f"Bearer {env('LLM_API_KEY')}"},
-            json={"model": env("LLM_MODEL"),
-                  "messages": [{"role": "user", "content": prompt}]},
-            timeout=180)
-        if r.status_code in (429, 503) and intento < 2:
-            ultimo = r
-            espera = r.headers.get("Retry-After", "")
-            time.sleep(min(30, float(espera)) if espera.isdigit()
-                       else (3 if intento == 0 else 8))
-            continue
-        r.raise_for_status()
-        text = r.json()["choices"][0]["message"]["content"]
-        return json.loads(text[text.find("{"):text.rfind("}") + 1])
-    ultimo.raise_for_status()  # agotados los reintentos: error claro
+    """Llama al LLM con reintentos y modelos de respaldo.
+
+    Si el modelo principal está saturado (429/503 o no responde en
+    50 s), prueba modelos Gemini más ligeros antes de rendirse.
+    """
+    modelos = [env("LLM_MODEL"), "gemini-3.6-flash", "gemini-3.5-flash-lite"]
+    ultimo_error = None
+    for modelo in dict.fromkeys(m for m in modelos if m):
+        for intento in range(2):
+            try:
+                r = requests.post(
+                    env("LLM_BASE_URL").rstrip("/") + "/chat/completions",
+                    headers={"Authorization": f"Bearer {env('LLM_API_KEY')}"},
+                    json={"model": modelo,
+                          "messages": [{"role": "user", "content": prompt}]},
+                    timeout=50)
+            except requests.RequestException as e:
+                ultimo_error = e
+                break  # sin respuesta: pasar al modelo de respaldo
+            if r.status_code in (429, 503):
+                ultimo_error = requests.HTTPError(
+                    f"{r.status_code} con {modelo}", response=r)
+                if intento == 0:
+                    espera = r.headers.get("Retry-After", "")
+                    time.sleep(min(10, float(espera)) if espera.isdigit() else 3)
+                    continue
+                break
+            r.raise_for_status()
+            text = r.json()["choices"][0]["message"]["content"]
+            return json.loads(text[text.find("{"):text.rfind("}") + 1])
+    raise ultimo_error  # agotados los modelos: error claro
 
 
 def ideas(nicho, historial, n=5):

@@ -56,6 +56,42 @@ input[type=file]{background:#fff}
 .pasos i{flex:1;height:5px;border-radius:99px;background:#dcebe8}
 .pasos i.on{background:#14b8a6}
 footer{text-align:center;color:#7d9aa0;font-size:13px;padding:10px}
+/* --- modo computadora + animaciones --- */
+.wrap{max-width:1120px}
+body{background:linear-gradient(180deg,#0b2e35 0,#0e3a42 260px,#e8f3f1 260px)}
+header{position:relative;overflow:hidden;border-radius:22px;padding:22px;
+background:linear-gradient(120deg,#0b5563,#0d9488 55%,#14b8a6);margin-top:6px;
+box-shadow:0 14px 34px rgba(11,46,53,.35)}
+header::after{content:"? ? ?";position:absolute;right:110px;top:-18px;font-size:96px;
+font-weight:900;color:rgba(255,210,63,.16);letter-spacing:18px;animation:flota 5s ease-in-out infinite}
+@keyframes flota{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(14px) rotate(3deg)}}
+@keyframes entra{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.card{animation:entra .45s ease both;border-radius:20px}
+.card:nth-of-type(2){animation-delay:.06s}.card:nth-of-type(3){animation-delay:.12s}
+.card:nth-of-type(4){animation-delay:.18s}
+.logo{animation:rebota 2.6s ease-in-out infinite}
+@keyframes rebota{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+button{transition:transform .15s,box-shadow .15s,filter .15s}
+button:hover{transform:translateY(-2px);filter:brightness(1.05)}
+.proyecto{transition:transform .15s,border-color .15s,background .15s}
+.proyecto:hover{transform:translateX(4px);border-color:#14b8a6;background:#eefaf7}
+.escena{transition:transform .15s,border-color .15s}
+.escena:hover{transform:translateY(-3px);border-color:#14b8a6}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+.grid .card{margin:0}
+.escenas{display:grid;grid-template-columns:1fr;gap:12px}
+.escenas .escena{margin:0}
+video{max-height:72vh}
+.pill{animation:entra .4s ease both}
+@media(min-width:860px){
+ .grid{grid-template-columns:1fr 1fr;align-items:start}
+ .grid .ancha{grid-column:1/-1}
+ .escenas{grid-template-columns:1fr 1fr}
+ header h1{font-size:27px}header small{font-size:15px}
+ .logo{width:58px;height:58px;font-size:30px;border-radius:17px}
+}
+@media(min-width:1180px){.escenas{grid-template-columns:1fr 1fr 1fr}}
+
 </style></head><body><div class="wrap">
 <header><div class="logo">?</div><div><h1>Estudio de video</h1>
 <small>¿Te ha pasado? · videos 2D automáticos</small></div><a href="/">Inicio</a></header>
@@ -134,7 +170,7 @@ def voz_muestra():
 @safe
 def home():
     items = [load(f.parent.name) for f in sorted(ROOT.glob("*/proyecto.json"), reverse=True)]
-    return page("""<div class="card"><h2>✨ Nuevo video con IA</h2>
+    return page("""<div class="grid"><div class="card"><h2>✨ Nuevo video con IA</h2>
 <p>Escribe el nicho y Gemini propone ideas, escribe el guion y el panel lo anima en 2D solo.</p>
 <form method=post action=/ideas><label>Nicho o tema</label>
 <input name=nicho required placeholder="Ej.: curiosidades del cuerpo humano ¿Te ha pasado?">
@@ -145,10 +181,10 @@ def home():
 <input name=nicho required placeholder="Nicho o tema"><label>Guion en JSON</label>
 <textarea name=guion rows=10 required placeholder='{"titulo":"","descripcion":"","fuentes":[],"escenas":[{"narracion":"","protagonista":"gota","tipo_escena":"protagonista","expresion":"feliz","pose":"stand","fondo":"rojo","numero":0,"tarjetas":[],"palabra_clave":""}]}'></textarea>
 <button>Crear proyecto con este guion</button></form></div>
-<div class="card"><h2>🎬 Proyectos</h2>
+<div class="card ancha"><h2>🎬 Proyectos</h2>
 {% for p in items %}<a class="proyecto" href="/p/{{p.id}}"><b>{{p.guion.titulo}}</b><span>›</span></a>
 {% else %}<p>Todavía no hay proyectos. Crea el primero arriba.</p>{% endfor %}
-<form method=post action=/metricas><button class="suave">Actualizar métricas</button></form></div>""", items=items)
+<form method=post action=/metricas><button class="suave">Actualizar métricas</button></form></div></div>""", items=items)
 
 @app.post("/ideas")
 @safe
@@ -193,10 +229,10 @@ def show(pid):
 <button class="suave">Guardar cambios</button></form></div>
 <div class="card"><h3>2. Imágenes o clips (opcional)</h3>
 <p>Si no subes nada, cada escena se anima en 2D automáticamente con su protagonista. Sube una imagen o clip solo si quieres reemplazar la animación de esa escena.</p>
-{% for s in p.guion.escenas %}<div class="escena"><form method=post enctype=multipart/form-data
+<div class="escenas">{% for s in p.guion.escenas %}<div class="escena"><form method=post enctype=multipart/form-data
 action="/p/{{p.id}}/imagen/{{loop.index}}"><p>{{loop.index}}. {{s.imagen_prompt or (s.protagonista ~ " · " ~ s.tipo_escena ~ " · " ~ s.expresion ~ " · fondo " ~ s.fondo)}}
 {% if loop.index in listas %}✅{% endif %}</p><input type=file name=archivo required accept="image/*,video/*">
-<button class="suave">Subir</button></form></div>{% endfor %}</div>
+<button class="suave">Subir</button></form></div>{% endfor %}</div></div>
 <div class="card"><h3>3. Producir</h3><p>El panel pone la voz y anima todas las escenas en 2D. Tarda unos minutos; puedes salir y volver.</p>
 <form method=post action="/p/{{p.id}}/producir"><button class="amarillo">🎬 Crear video</button></form>
 {% if video %}<p></p><video controls src="/p/{{p.id}}/video"></video></div>

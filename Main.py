@@ -12,13 +12,60 @@ app.config["MAX_CONTENT_LENGTH"] = 200 * 1024 * 1024
 JOBS = {}
 LOCK = threading.Lock()  # un solo render o publicación a la vez
 
-PAGE = """<!doctype html><meta name=viewport content="width=device-width,initial-scale=1">
-<title>Estudio de video</title><style>body{font-family:sans-serif;max-width:640px;margin:auto;padding:16px}
-input,textarea,button,select{width:100%;box-sizing:border-box;padding:10px;margin:4px 0;font-size:16px}
-input[type=checkbox]{width:auto}video{width:100%}</style><a href="/">Inicio</a>{% if msg %}<p><b>{{msg}}</b></p>{% endif %}"""
+PAGE = """<!doctype html><html lang="es"><head><meta charset="utf-8">
+<meta name=viewport content="width=device-width,initial-scale=1">
+<title>Estudio de video · ¿Te ha pasado?</title><style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+background:linear-gradient(180deg,#0b2e35 0,#0e3a42 220px,#eef6f5 220px);color:#12333a;min-height:100vh}
+.wrap{max-width:680px;margin:auto;padding:18px 16px 48px}
+header{display:flex;align-items:center;gap:12px;color:#fff;padding:8px 2px 18px}
+.logo{width:46px;height:46px;border-radius:14px;background:#ffd23f;display:grid;place-items:center;
+font-size:24px;font-weight:800;color:#0b2e35;box-shadow:0 6px 16px rgba(0,0,0,.25)}
+header h1{font-size:21px;margin:0;line-height:1.15}header small{opacity:.85;font-size:13px}
+header a{margin-left:auto;color:#0b2e35;background:#ffd23f;text-decoration:none;font-weight:700;
+padding:9px 16px;border-radius:999px;font-size:14px}
+.card{background:#fff;border-radius:18px;padding:20px;margin:16px 0;
+box-shadow:0 10px 30px rgba(11,46,53,.12);border:1px solid #dcebe8}
+.card h2{margin:0 0 6px;font-size:19px}.card h3{margin:0 0 6px;font-size:17px}
+.card p{color:#4c6a70;line-height:1.45;margin:6px 0 12px}
+label{font-weight:600;font-size:14px}
+input,textarea,select{width:100%;padding:13px 14px;margin:6px 0 12px;font-size:16px;
+border:1.5px solid #cfe0dc;border-radius:12px;background:#f7fbfb;color:#12333a}
+input:focus,textarea:focus,select:focus{outline:2px solid #14b8a6;border-color:#14b8a6}
+textarea{font-family:ui-monospace,Menlo,monospace;font-size:13px;line-height:1.5}
+button{width:100%;padding:14px;border:0;border-radius:12px;font-size:16px;font-weight:700;
+background:linear-gradient(90deg,#0d9488,#14b8a6);color:#fff;cursor:pointer;
+box-shadow:0 6px 16px rgba(13,148,136,.35)}
+button:active{transform:scale(.99)}
+button.amarillo{background:linear-gradient(90deg,#f5b301,#ffd23f);color:#0b2e35;
+box-shadow:0 6px 16px rgba(245,179,1,.4)}
+button.suave{background:#e6f2f0;color:#0b5563;box-shadow:none}
+.msg{background:#fff7d6;border:1.5px solid #ffd23f;color:#6b5200;border-radius:14px;
+padding:13px 16px;margin:16px 0;font-weight:600}
+.pill{display:inline-block;background:#e0f5f1;color:#0b5563;border-radius:999px;
+padding:5px 12px;font-size:13px;font-weight:700;margin:4px 0}
+.proyecto{display:flex;align-items:center;gap:12px;text-decoration:none;color:#12333a;
+background:#f7fbfb;border:1.5px solid #dcebe8;border-radius:14px;padding:14px 16px;margin:10px 0}
+.proyecto b{flex:1}.proyecto span{color:#0d9488;font-weight:800}
+.escena{background:#f7fbfb;border:1.5px solid #dcebe8;border-radius:14px;padding:14px 16px;margin:12px 0}
+.escena p{margin:0 0 8px;color:#12333a;font-weight:600}
+video{width:100%;border-radius:16px;background:#000;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+input[type=checkbox]{width:auto;transform:scale(1.3);margin-right:8px}
+input[type=file]{background:#fff}
+.pasos{display:flex;gap:6px;margin:2px 0 14px}
+.pasos i{flex:1;height:5px;border-radius:99px;background:#dcebe8}
+.pasos i.on{background:#14b8a6}
+footer{text-align:center;color:#7d9aa0;font-size:13px;padding:10px}
+</style></head><body><div class="wrap">
+<header><div class="logo">?</div><div><h1>Estudio de video</h1>
+<small>¿Te ha pasado? · videos 2D automáticos</small></div><a href="/">Inicio</a></header>
+{% if msg %}<div class="msg">{{msg}}</div>{% endif %}"""
+
+FOOTER = """<footer>Gemini guiona · el panel anima en 2D · voz Jorge con emoción</footer></div></body></html>"""
 
 def page(body, msg="", **kw):
-    return render_template_string(PAGE + body, msg=msg or request.args.get("msg", ""), **kw)
+    return render_template_string(PAGE + body + FOOTER, msg=msg or request.args.get("msg", ""), **kw)
+
 
 @app.before_request
 def protect():
@@ -87,24 +134,33 @@ def voz_muestra():
 @safe
 def home():
     items = [load(f.parent.name) for f in sorted(ROOT.glob("*/proyecto.json"), reverse=True)]
-    return page("""<h2>Nuevo video</h2><form method=post action=/ideas>
-<input name=nicho required placeholder="Nicho o tema"><button>Proponer ideas</button></form>
-<h2>Crear con guion propio</h2><form method=post action=/crear-manual>
-<input name=nicho required placeholder="Nicho o tema">
-<p>El panel anima el video en 2D automáticamente: el objeto del tema es el protagonista con cara, brazos y piernas. No necesitas subir imágenes.</p>
-<textarea name=guion rows=10 required placeholder='Guion en JSON: {"titulo":"","descripcion":"","fuentes":[],"escenas":[{"narracion":"","protagonista":"gota","tipo_escena":"protagonista","expresion":"feliz","pose":"stand","fondo":"rojo","numero":0,"tarjetas":[],"palabra_clave":""}]}'></textarea>
-<button>Crear proyecto con este guion</button></form>
-<h2>Proyectos</h2>{% for p in items %}<p><a href="/p/{{p.id}}">{{p.guion.titulo}}</a></p>{% endfor %}
-<form method=post action=/metricas><button>Actualizar métricas</button></form>""", items=items)
+    return page("""<div class="card"><h2>✨ Nuevo video con IA</h2>
+<p>Escribe el nicho y Gemini propone ideas, escribe el guion y el panel lo anima en 2D solo.</p>
+<form method=post action=/ideas><label>Nicho o tema</label>
+<input name=nicho required placeholder="Ej.: curiosidades del cuerpo humano ¿Te ha pasado?">
+<button class="amarillo">Proponer ideas</button></form></div>
+<div class="card"><h2>📝 Crear con guion propio</h2>
+<p>Pega un guion en JSON. El objeto del tema es el protagonista con cara, brazos y piernas. No necesitas subir imágenes.</p>
+<form method=post action=/crear-manual><label>Nicho o tema</label>
+<input name=nicho required placeholder="Nicho o tema"><label>Guion en JSON</label>
+<textarea name=guion rows=10 required placeholder='{"titulo":"","descripcion":"","fuentes":[],"escenas":[{"narracion":"","protagonista":"gota","tipo_escena":"protagonista","expresion":"feliz","pose":"stand","fondo":"rojo","numero":0,"tarjetas":[],"palabra_clave":""}]}'></textarea>
+<button>Crear proyecto con este guion</button></form></div>
+<div class="card"><h2>🎬 Proyectos</h2>
+{% for p in items %}<a class="proyecto" href="/p/{{p.id}}"><b>{{p.guion.titulo}}</b><span>›</span></a>
+{% else %}<p>Todavía no hay proyectos. Crea el primero arriba.</p>{% endfor %}
+<form method=post action=/metricas><button class="suave">Actualizar métricas</button></form></div>""", items=items)
 
 @app.post("/ideas")
 @safe
 def ideas():
     nicho = request.form["nicho"]
     options = ai.ideas(nicho, analytics.history(nicho))
-    return page("""<h2>Elige una idea</h2>{% for i in options %}<form method=post action=/crear>
-<input type=hidden name=nicho value="{{nicho}}"><input type=hidden name=idea value="{{i|tojson|forceescape}}">
-<p><b>{{i.titulo}}</b><br>{{i.gancho}}</p><button>Usar esta</button></form>{% endfor %}""",
+    return page("""<div class="card"><h2>💡 Elige una idea</h2>
+<p>Gemini escribió estas ideas para «{{nicho}}». Toca una y crea el guion completo.</p></div>
+{% for i in options %}<div class="card"><h3>{{i.titulo}}</h3><p>{{i.gancho}}</p>
+<form method=post action=/crear><input type=hidden name=nicho value="{{nicho}}">
+<input type=hidden name=idea value="{{i|tojson|forceescape}}">
+<button class="amarillo">Usar esta idea</button></form></div>{% endfor %}""",
         options=options, nicho=nicho)
 
 @app.post("/crear")
@@ -129,22 +185,32 @@ def create_manual():
 @safe
 def show(pid):
     p = project(pid)
-    return page("""<h2>{{p.guion.titulo}}</h2><p>{{job}}</p>
-<h3>1. Guion</h3><form method=post action="/p/{{p.id}}/guion"><textarea name=guion rows=12>{{texto}}</textarea>
-<button>Guardar cambios</button></form>
-<h3>2. Imágenes o clips (opcional)</h3><p>Si no subes nada, cada escena se anima en 2D automáticamente con su protagonista. Sube una imagen o clip solo si quieres reemplazar la animación de esa escena.</p>{% for s in p.guion.escenas %}<form method=post enctype=multipart/form-data
+    return page("""<div class="card"><h2>{{p.guion.titulo}}</h2>
+{% if job %}<span class="pill">{{job}}</span>{% endif %}
+<div class="pasos"><i class="on"></i><i class="on"></i><i class="{% if video %}on{% endif %}"></i><i></i><i></i></div>
+<h3>1. Guion</h3><form method=post action="/p/{{p.id}}/guion">
+<textarea name=guion rows=12>{{texto}}</textarea>
+<button class="suave">Guardar cambios</button></form></div>
+<div class="card"><h3>2. Imágenes o clips (opcional)</h3>
+<p>Si no subes nada, cada escena se anima en 2D automáticamente con su protagonista. Sube una imagen o clip solo si quieres reemplazar la animación de esa escena.</p>
+{% for s in p.guion.escenas %}<div class="escena"><form method=post enctype=multipart/form-data
 action="/p/{{p.id}}/imagen/{{loop.index}}"><p>{{loop.index}}. {{s.imagen_prompt or (s.protagonista ~ " · " ~ s.tipo_escena ~ " · " ~ s.expresion ~ " · fondo " ~ s.fondo)}}
 {% if loop.index in listas %}✅{% endif %}</p><input type=file name=archivo required accept="image/*,video/*">
-<button>Subir</button></form>{% endfor %}
-<h3>3. Producir</h3><form method=post action="/p/{{p.id}}/producir"><button>Crear video</button></form>
-{% if video %}<video controls src="/p/{{p.id}}/video"></video>
-<h3>4. Aprobar</h3><p>Verifica las fuentes: {{p.guion.fuentes}}</p><form method=post action="/p/{{p.id}}/aprobar">
-<label><input type=checkbox required> Vi el video y revisé los datos</label><button>Aprobar</button></form>
-<h3>5. Publicar</h3><form method=post action="/p/{{p.id}}/publicar"><select name=destino>
-<option value="facebook:mundo">Facebook: Mundo</option><option value="facebook:biblia">Facebook: Biblia</option>
-<option value="facebook:historias">Facebook: Historias</option>
-<option value="facebook:tehapasado">Facebook: ¿Te ha pasado?</option><option value=youtube>YouTube</option></select>
-<button>Publicar</button></form><p>Publicado: {{p.get("publicado", {})}}</p>{% endif %}""",
+<button class="suave">Subir</button></form></div>{% endfor %}</div>
+<div class="card"><h3>3. Producir</h3><p>El panel pone la voz y anima todas las escenas en 2D. Tarda unos minutos; puedes salir y volver.</p>
+<form method=post action="/p/{{p.id}}/producir"><button class="amarillo">🎬 Crear video</button></form>
+{% if video %}<p></p><video controls src="/p/{{p.id}}/video"></video></div>
+<div class="card"><h3>4. Aprobar</h3><p>Verifica las fuentes: {{p.guion.fuentes}}</p>
+<form method=post action="/p/{{p.id}}/aprobar">
+<label><input type=checkbox required> Vi el video y revisé los datos</label>
+<button>Aprobar</button></form></div>
+<div class="card"><h3>5. Publicar</h3><form method=post action="/p/{{p.id}}/publicar">
+<label>Destino</label><select name=destino>
+<option value="facebook:tehapasado">Facebook: ¿Te ha pasado?</option>
+<option value=youtube>YouTube</option><option value="facebook:mundo">Facebook: Mundo</option>
+<option value="facebook:biblia">Facebook: Biblia</option>
+<option value="facebook:historias">Facebook: Historias</option></select>
+<button>Publicar</button></form><p>Publicado: {{p.get("publicado", {})}}</p></div>{% else %}</div>{% endif %}""",
         p=p, job=JOBS.get(pid, ""), texto=json.dumps(p["guion"], ensure_ascii=False, indent=2),
         video=(folder(pid) / "final.mp4").exists(),
         listas={int(f.stem) for f in (folder(pid) / "imagenes").glob("*.*") if f.stem.isdigit()})
@@ -211,4 +277,6 @@ def send(pid):
 @safe
 def metrics():
     rows = analytics.collect()
-    return page("<h2>Métricas</h2>{% for r in rows %}<p>{{r.vistas}} · {{r.destino}} · {{r.titulo}}</p>{% else %}<p>Sin publicaciones.</p>{% endfor %}", rows=rows)
+    return page("""<div class="card"><h2>📊 Métricas</h2>
+{% for r in rows %}<p><b>{{r.vistas}}</b> vistas · {{r.destino}} · {{r.titulo}}</p>
+{% else %}<p>Sin publicaciones.</p>{% endfor %}</div>""", rows=rows)

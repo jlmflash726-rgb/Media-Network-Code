@@ -1,17 +1,19 @@
 """Etapa 4: edición y render con FFmpeg.
 
-Cada escena se produce a 720x1280: si tiene imagen o clip subido se usa
-ese archivo; si no, el motor anim2d la anima en 2D automáticamente (con
-subtítulos palabra por palabra ya dibujados). Al final se escala todo a
-1080x1920 en una sola pasada, que es más ligero que producir cada escena
-a 1080 en instancias pequeñas (512 MB, p. ej. Render Free).
+Cada escena se produce nativa a 1080x1920 y 30 fps, como la muestra de
+Claude: si tiene imagen o clip subido se usa ese archivo; si no, el
+motor anim2d la anima en 2D automáticamente (con subtítulos palabra por
+palabra ya dibujados). Si todo es 2D y no hay música, el video final es
+la unión directa sin una segunda codificación, para ahorrar CPU en
+instancias pequeñas (512 MB, p. ej. Render Free).
 """
+import shutil
+
 from common import folder, run, duration
 
-W, H, FPS = 720, 1280, 24          # tamaño de cada escena
-FW, FH = 1080, 1920                # tamaño final del video
-# Codificación ligera: cabe en instancias pequeñas (512 MB, p. ej. Render Free).
-X264 = ["-preset", "ultrafast", "-threads", "1", "-crf", "20"]
+W, H, FPS = 1080, 1920, 30
+# Codificación ligera: cabe en instancias pequeñas (512 MB, Render Free).
+X264 = ["-preset", "ultrafast", "-threads", "1", "-crf", "23"]
 FIT = f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}"
 
 
@@ -30,8 +32,8 @@ def subtitles(scenes, lengths, es_2d, out):
         return False
     head = f"""[Script Info]
 ScriptType: v4.00+
-PlayResX: {FW}
-PlayResY: {FH}
+PlayResX: {W}
+PlayResY: {H}
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, OutlineColour, Bold, Outline, Alignment, MarginL, MarginR, MarginV
@@ -67,8 +69,8 @@ def render(project):
         found = sorted(p for p in (d / "imagenes").glob(f"{i:02}.*"))
         out = tmp / f"{i:02}.mp4"
         if not found:
-            # Sin archivo subido: animación 2D automática con la mascota.
-            import anim2d  # perezoso: Pillow/numpy solo al producir
+            # Sin archivo subido: animación 2D automática estilo muestra.
+            import anim2d  # perezoso: Pillow solo al producir
             anim2d.render_scene(scene, length, audio, out, fps=FPS)
             es_2d.append(True)
         else:
@@ -89,11 +91,15 @@ def render(project):
         names.append(f"file '{out.name}'")
     (tmp / "lista.txt").write_text("\n".join(names))
     run("ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", "lista.txt",
-        "-c", "copy", "unido.mp4", cwd=tmp)
+        "-c", "copy", "-movflags", "+faststart", "unido.mp4", cwd=tmp)
     con_subs = subtitles(scenes, lengths, es_2d, tmp / "subs.ass")
-    vf = f"scale={FW}:{FH}:flags=bilinear" + (",ass=subs.ass" if con_subs else "")
-    args = ["ffmpeg", "-y", "-i", "unido.mp4"]
     music = d / "musica.mp3"
+    if not con_subs and not music.exists():
+        # Todo 2D sin música: el unido ya es el final, sin re-codificar.
+        shutil.copyfile(tmp / "unido.mp4", d / "final.mp4")
+        return
+    vf = "ass=subs.ass" if con_subs else "null"
+    args = ["ffmpeg", "-y", "-i", "unido.mp4"]
     if music.exists():
         args += ["-stream_loop", "-1", "-i", music, "-filter_complex",
                  f"[0:v]{vf}[v];[1:a]volume=0.12[m];"
@@ -101,8 +107,5 @@ def render(project):
                  "-map", "[v]", "-map", "[a]"]
     else:
         args += ["-vf", vf]
-    # Pasada final a crf 23: el video ya viene de 720 y el peso baja mucho
-    # sin pérdida visible en dibujo plano.
-    run(*args, "-c:v", "libx264", "-preset", "ultrafast", "-threads", "1",
-        "-crf", "23", "-pix_fmt", "yuv420p", "-c:a", "aac",
-        "-movflags", "+faststart", d / "final.mp4", cwd=tmp)
+    run(*args, "-c:v", "libx264", *X264, "-pix_fmt", "yuv420p",
+        "-c:a", "aac", "-movflags", "+faststart", d / "final.mp4", cwd=tmp)

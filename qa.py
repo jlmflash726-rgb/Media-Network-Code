@@ -1,6 +1,6 @@
 """Etapa 5: control automático + aprobación humana."""
 import json
-from .common import folder, run, sha256
+from common import folder, run, sha256
 
 def check(project):
     video = folder(project["id"]) / "final.mp4"

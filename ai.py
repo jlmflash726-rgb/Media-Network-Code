@@ -1,6 +1,6 @@
 """Etapas 1 y 2: ideación y guion estructurado."""
 import json, requests
-from .common import env
+from common import env
 
 def ask(prompt):
     r = requests.post(env("LLM_BASE_URL").rstrip("/") + "/chat/completions",

@@ -1,6 +1,6 @@
 """Etapa 6: Facebook Reels (una o varias páginas) y YouTube Shorts."""
 import requests
-from .common import env, folder, sha256, save
+from common import env, folder, sha256, save
 
 def graph():
     return "https://graph.facebook.com/" + env("FB_GRAPH_VERSION", "v26.0")

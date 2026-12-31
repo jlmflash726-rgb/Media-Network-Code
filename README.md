@@ -1,33 +1,16 @@
-# Estudio de video
+# Estudio de video (panel web)
 
-Videos verticales en español: idea → guion → voz → render → aprobación → publicación → métricas.
+## Desplegar (ejemplo en Render)
+1. Crea un Web Service desde este repositorio con entorno **Docker** (instala FFmpeg solo).
+2. No pongas comando de inicio: ya está en el Dockerfile.
+3. En las variables de entorno añade las de `variables-ejemplo.txt`. `PANEL_PASSWORD` es obligatoria.
+4. Al entrar, el usuario puede ser cualquiera; la contraseña es `PANEL_PASSWORD`.
 
-## Instalar
-Necesitas Python 3.10+ y FFmpeg en el PATH.
-
-    pip install -r requirements.txt
-    cp .env.example .env    # y completa los datos
-
-## Usar
-    python -m pipeline nuevo "datos curiosos del mundo"
-    # pon 01.png, 02.png... (o .mp4) en proyectos/<id>/imagenes
-    # opcional: proyectos/<id>/musica.mp3
-    python -m pipeline producir <id>
-    python -m pipeline aprobar <id>
-    python -m pipeline publicar <id> facebook:mundo youtube
-    python -m pipeline metricas     # las vistas guían las próximas ideas
-
-Puedes editar el guion en `proyectos/<id>/proyecto.json` antes de `producir`.
-
-## Credenciales
-- **IA:** URL, clave y modelo de un proveedor compatible con OpenAI.
-- **Facebook:** token de página con permisos para publicar y leer métricas (`pages_show_list`, `pages_manage_posts`, `pages_read_engagement`, `read_insights`).
-- **YouTube:** activa YouTube Data API v3, crea un cliente OAuth de escritorio y corre `python auth_youtube.py`.
+## Uso
+Tema → idea → guion → subir una imagen por escena → Crear video → Aprobar → Publicar.
 
 ## Límites
-- Las imágenes se generan fuera (con la herramienta que prefieras) usando los prompts que se imprimen.
-- Instagram y TikTok no están incluidos.
-- YouTube deja en privado las subidas de proyectos de API sin auditar.
-- edge-tts es un servicio no oficial y puede fallar o cambiar.
-- Si usas imágenes o voz de IA realistas, márcalo en cada plataforma.
-- Nunca subas `.env` a GitHub.
+- Sin disco persistente, los proyectos y métricas se borran al reiniciar o redesplegar.
+- Un plan con poca memoria puede fallar al crear el video.
+- YouTube: corre `auth_youtube.py` en una computadora para obtener el token. Las subidas de APIs sin auditar quedan privadas.
+- Nunca escribas tus claves en archivos del repositorio.

@@ -1,8 +1,8 @@
 """Etapa 7: métricas que alimentan la siguiente ideación."""
 import json, requests
 from pathlib import Path
-from .common import ROOT, env, load
-from .publish import graph, youtube_client, check_response
+from common import ROOT, env, load
+from publish import graph, youtube_client, check_response
 
 FILE = Path("data/metricas.json")
 

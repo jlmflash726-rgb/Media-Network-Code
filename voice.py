@@ -1,6 +1,6 @@
 """Etapa 3: voz superpuesta (edge-tts, servicio gratuito no oficial)."""
 import asyncio, edge_tts
-from .common import env, folder
+from common import env, folder
 
 async def _speak(text, voice, out):
     await edge_tts.Communicate(text, voice).save(str(out))

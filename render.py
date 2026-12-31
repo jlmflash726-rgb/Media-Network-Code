@@ -1,5 +1,5 @@
 """Etapa 4: edición y render 1080x1920 con FFmpeg."""
-from .common import folder, run, duration
+from common import folder, run, duration
 
 W, H, FPS = 1080, 1920, 30
 FIT = f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}"

@@ -1,6 +1,12 @@
-"""Etapas 1 y 2: ideación y guion estructurado."""
+"""Etapas 1 y 2: ideación y guion estructurado.
+
+El guion trae, por escena, el plan de animación 2D: fondo, expresion, pose,
+objeto y palabra_clave, elegidos solo del catálogo de common.CATALOGO_2D.
+El panel dibuja esa animación automáticamente; subir imágenes es opcional.
+Los guiones viejos con imagen_prompt siguen siendo válidos (modo manual).
+"""
 import json, requests
-from common import env
+from common import env, CATALOGO_2D, DEFECTO_2D
 
 def ask(prompt):
     r = requests.post(env("LLM_BASE_URL").rstrip("/") + "/chat/completions",
@@ -24,16 +30,34 @@ def validate(script):
     if not script["escenas"]:
         raise ValueError("guion sin escenas")
     for s in script["escenas"]:
-        if not s.get("narracion", "").strip() or not s.get("imagen_prompt"):
-            raise ValueError("cada escena necesita 'narracion' e 'imagen_prompt'")
+        if not str(s.get("narracion") or "").strip():
+            raise ValueError("cada escena necesita 'narracion'")
+        # Plan 2D: valores fuera de catálogo se corrigen, no se falla.
+        for campo, validos in CATALOGO_2D.items():
+            valor = str(s.get(campo) or "").strip().lower()
+            s[campo] = valor if valor in validos else DEFECTO_2D[campo]
+        s["palabra_clave"] = str(s.get("palabra_clave") or "").strip()[:28]
+        s.setdefault("imagen_prompt", "")  # compatibilidad con guiones viejos
     return script
 
+def _catalogo_texto():
+    return "\n".join(f"- {campo}: {' | '.join(valores)}"
+                     for campo, valores in CATALOGO_2D.items())
+
 def script(nicho, idea, segundos=60):
-    prompt = f"""Escribe el guion de un video vertical de unos {segundos} segundos.
+    prompt = f"""Escribe el guion de un video vertical animado en 2D de unos {segundos} segundos.
 Nicho: {nicho}. Idea: {json.dumps(idea, ensure_ascii=False)}.
 Gancho fuerte en la primera escena, escenas de 3 a 5 segundos, gancho final. No inventes datos.
+El video lo anima automáticamente una mascota chibi; por cada escena elige su plan visual
+SOLO con estos valores exactos:
+{_catalogo_texto()}
+- expresion y pose deben contar lo que dice la narración de esa escena.
+- objeto: el dibujo animado que acompaña a la mascota; usa "ninguno" si la mascota basta.
+- palabra_clave: 1 a 3 palabras en mayúsculas para destacar en grande (dato o remate),
+  o "" si esa escena no necesita ninguna. No la repitas en todas las escenas.
+- fondo: varía el color entre escenas, sin cambiar a cada rato sin motivo.
 Responde SOLO JSON: {{"titulo":"","descripcion":"con hashtags","fuentes":["de dónde sale cada dato"],
-"escenas":[{{"narracion":"","imagen_prompt":"estilo, personajes y movimiento"}}]}}"""
+"escenas":[{{"narracion":"","fondo":"morado","expresion":"wow","pose":"point","objeto":"sol","palabra_clave":""}}]}}"""
     for attempt in range(3):
         try:
             return validate(ask(prompt))

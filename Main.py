@@ -73,7 +73,8 @@ def home():
 <input name=nicho required placeholder="Nicho o tema"><button>Proponer ideas</button></form>
 <h2>Crear con guion propio</h2><form method=post action=/crear-manual>
 <input name=nicho required placeholder="Nicho o tema">
-<textarea name=guion rows=10 required placeholder='Guion en JSON: {"titulo":"","descripcion":"","fuentes":[],"escenas":[{"narracion":"","imagen_prompt":""}]}'></textarea>
+<p>El panel anima el video en 2D automáticamente con la mascota; no necesitas subir imágenes.</p>
+<textarea name=guion rows=10 required placeholder='Guion en JSON: {"titulo":"","descripcion":"","fuentes":[],"escenas":[{"narracion":"","fondo":"morado","expresion":"wow","pose":"point","objeto":"sol","palabra_clave":""}]}'></textarea>
 <button>Crear proyecto con este guion</button></form>
 <h2>Proyectos</h2>{% for p in items %}<p><a href="/p/{{p.id}}">{{p.guion.titulo}}</a></p>{% endfor %}
 <form method=post action=/metricas><button>Actualizar métricas</button></form>""", items=items)
@@ -113,8 +114,8 @@ def show(pid):
     return page("""<h2>{{p.guion.titulo}}</h2><p>{{job}}</p>
 <h3>1. Guion</h3><form method=post action="/p/{{p.id}}/guion"><textarea name=guion rows=12>{{texto}}</textarea>
 <button>Guardar cambios</button></form>
-<h3>2. Imágenes o clips</h3>{% for s in p.guion.escenas %}<form method=post enctype=multipart/form-data
-action="/p/{{p.id}}/imagen/{{loop.index}}"><p>{{loop.index}}. {{s.imagen_prompt}}
+<h3>2. Imágenes o clips (opcional)</h3><p>Si no subes nada, cada escena se anima en 2D automáticamente con la mascota. Sube una imagen o clip solo si quieres reemplazar la animación de esa escena.</p>{% for s in p.guion.escenas %}<form method=post enctype=multipart/form-data
+action="/p/{{p.id}}/imagen/{{loop.index}}"><p>{{loop.index}}. {{s.imagen_prompt or (s.objeto ~ " · " ~ s.expresion ~ " · " ~ s.pose ~ " · fondo " ~ s.fondo)}}
 {% if loop.index in listas %}✅{% endif %}</p><input type=file name=archivo required accept="image/*,video/*">
 <button>Subir</button></form>{% endfor %}
 <h3>3. Producir</h3><form method=post action="/p/{{p.id}}/producir"><button>Crear video</button></form>

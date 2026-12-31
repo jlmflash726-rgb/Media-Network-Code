@@ -71,6 +71,10 @@ def home():
     items = [load(f.parent.name) for f in sorted(ROOT.glob("*/proyecto.json"), reverse=True)]
     return page("""<h2>Nuevo video</h2><form method=post action=/ideas>
 <input name=nicho required placeholder="Nicho o tema"><button>Proponer ideas</button></form>
+<h2>Crear con guion propio</h2><form method=post action=/crear-manual>
+<input name=nicho required placeholder="Nicho o tema">
+<textarea name=guion rows=10 required placeholder='Guion en JSON: {"titulo":"","descripcion":"","fuentes":[],"escenas":[{"narracion":"","imagen_prompt":""}]}'></textarea>
+<button>Crear proyecto con este guion</button></form>
 <h2>Proyectos</h2>{% for p in items %}<p><a href="/p/{{p.id}}">{{p.guion.titulo}}</a></p>{% endfor %}
 <form method=post action=/metricas><button>Actualizar métricas</button></form>""", items=items)
 
@@ -92,6 +96,16 @@ def create():
     save(p); (folder(p["id"]) / "imagenes").mkdir(exist_ok=True)
     return redirect(f"/p/{p['id']}")
 
+@app.post("/crear-manual")
+@safe
+def create_manual():
+    nicho = request.form["nicho"]
+    guion = ai.validate(json.loads(request.form["guion"]))
+    p = {"id": time.strftime("%Y%m%d-%H%M%S"), "nicho": nicho,
+         "idea": {"titulo": guion["titulo"]}, "guion": guion}
+    save(p); (folder(p["id"]) / "imagenes").mkdir(exist_ok=True)
+    return redirect(f"/p/{p['id']}")
+
 @app.get("/p/<pid>")
 @safe
 def show(pid):
@@ -109,7 +123,8 @@ action="/p/{{p.id}}/imagen/{{loop.index}}"><p>{{loop.index}}. {{s.imagen_prompt}
 <label><input type=checkbox required> Vi el video y revisé los datos</label><button>Aprobar</button></form>
 <h3>5. Publicar</h3><form method=post action="/p/{{p.id}}/publicar"><select name=destino>
 <option value="facebook:mundo">Facebook: Mundo</option><option value="facebook:biblia">Facebook: Biblia</option>
-<option value="facebook:historias">Facebook: Historias</option><option value=youtube>YouTube</option></select>
+<option value="facebook:historias">Facebook: Historias</option>
+<option value="facebook:tehapasado">Facebook: ¿Te ha pasado?</option><option value=youtube>YouTube</option></select>
 <button>Publicar</button></form><p>Publicado: {{p.get("publicado", {})}}</p>{% endif %}""",
         p=p, job=JOBS.get(pid, ""), texto=json.dumps(p["guion"], ensure_ascii=False, indent=2),
         video=(folder(pid) / "final.mp4").exists(),

@@ -1,7 +1,9 @@
 """Etapa 4: edición y render 1080x1920 con FFmpeg."""
 from common import folder, run, duration
 
-W, H, FPS = 1080, 1920, 30
+W, H, FPS = 1080, 1920, 24
+# Codificación ligera: cabe en instancias pequeñas (512 MB, p. ej. Render Free).
+X264 = ["-preset", "ultrafast", "-threads", "1", "-crf", "20"]
 FIT = f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}"
 
 def stamp(t):
@@ -45,13 +47,13 @@ def render(project):
             src, vf = ["-f", "lavfi", "-i", f"color=c=0x1d2b53:s={W}x{H}:r={FPS}"], "null"
         elif found[0].suffix.lower() in (".mp4", ".mov", ".webm"):
             src, vf = ["-stream_loop", "-1", "-i", found[0]], FIT + f",fps={FPS}"
-        else:  # imagen fija con zoom lento
-            src = ["-i", found[0]]
-            vf = (FIT + f",zoompan=z='min(zoom+0.0008,1.15)':x='iw/2-(iw/zoom/2)':"
-                  f"y='ih/2-(ih/zoom/2)':d={round(length*FPS)}:s={W}x{H}:fps={FPS}")
+        else:  # imagen fija con paneo lento (sin zoompan: consume mucha memoria)
+            src = ["-loop", "1", "-framerate", FPS, "-i", found[0]]
+            vf = (f"scale={round(W * 1.1)}:{round(H * 1.1)}:force_original_aspect_ratio=increase,"
+                  f"crop={W}:{H}:x='(in_w-out_w)*(1-t/{length})':y='(in_h-out_h)/2'")
         out = tmp / f"{i:02}.mp4"
         run("ffmpeg", "-y", *src, "-i", audio, "-map", "0:v", "-map", "1:a", "-vf", vf + ",setsar=1",
-            "-af", "apad", "-t", length, "-r", FPS, "-c:v", "libx264", "-pix_fmt", "yuv420p",
+            "-af", "apad", "-t", length, "-r", FPS, "-c:v", "libx264", *X264, "-pix_fmt", "yuv420p",
             "-c:a", "aac", "-ar", "48000", "-ac", "2", out)
         lengths.append(length); names.append(f"file '{out.name}'")
     (tmp / "lista.txt").write_text("\n".join(names))
@@ -65,5 +67,5 @@ def render(project):
                  "-map", "[v]", "-map", "[a]"]
     else:
         args += ["-vf", "ass=subs.ass"]
-    run(*args, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac",
+    run(*args, "-c:v", "libx264", *X264, "-pix_fmt", "yuv420p", "-c:a", "aac",
         "-movflags", "+faststart", d / "final.mp4", cwd=tmp)
